@@ -1,8 +1,17 @@
-Bug: https://github.com/rust-lang/cargo/issues/10004
+From: Openkylin Developers <packaging@lists.openkylin.top>
+Date: Tue, 19 Jul 2022 16:22:26 +0800
+Subject: handle-4-siphasher-algorithms
 
+Bug: https://github.com/rust-lang/cargo/issues/10004
+---
+ src/cargo/core/source/source_id.rs | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/cargo/core/source/source_id.rs b/src/cargo/core/source/source_id.rs
+index 2f95e10..f0839e7 100644
 --- a/src/cargo/core/source/source_id.rs
 +++ b/src/cargo/core/source/source_id.rs
-@@ -621,7 +621,13 @@
+@@ -626,7 +626,13 @@ impl Ord for SourceKind {
  fn test_cratesio_hash() {
      let config = Config::default().unwrap();
      let crates_io = SourceId::crates_io(&config).unwrap();
