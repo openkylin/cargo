@@ -1572,7 +1572,7 @@ Caused by:
     t.join().unwrap();
 }
 
-#[cargo_test]
+#[allow(dead_code)]
 fn api_curl_error() {
     // Registry has a network error.
     let t = registry::RegistryBuilder::new().build_api_server(&|_headers| panic!("broke!"));
