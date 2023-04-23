@@ -1,4 +1,0 @@
-disable-features.patch
-relax-dep.patch
-replace-metrohash-with-keccak.patch
-disable-tests-proptest-derive.patch

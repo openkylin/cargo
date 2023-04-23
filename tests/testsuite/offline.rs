@@ -12,7 +12,7 @@ fn offline_unused_target_dep() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
             [dependencies]
@@ -40,7 +40,7 @@ fn offline_missing_optional() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
             [dependencies]
@@ -62,7 +62,7 @@ fn offline_missing_optional() {
 [ERROR] failed to download `opt_dep v1.0.0`
 
 Caused by:
-  can't make HTTP request in the offline mode
+  attempting to make an HTTP request, but --offline was specified
 ",
         )
         .with_status(101)
@@ -104,7 +104,7 @@ fn cargo_compile_with_downloaded_dependency_with_offline() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
 
@@ -121,7 +121,7 @@ fn cargo_compile_with_downloaded_dependency_with_offline() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "bar"
             version = "0.1.0"
 
@@ -151,7 +151,7 @@ fn cargo_compile_offline_not_try_update() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "bar"
             version = "0.1.0"
 
@@ -204,7 +204,7 @@ fn compile_offline_without_maxvers_cached() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
 
@@ -220,7 +220,7 @@ fn compile_offline_without_maxvers_cached() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
 
@@ -257,7 +257,7 @@ fn cargo_compile_forbird_git_httpsrepo_offline() {
             "Cargo.toml",
             r#"
 
-            [project]
+            [package]
             name = "foo"
             version = "0.5.0"
             authors = ["chabapok@example.com"]
@@ -298,7 +298,7 @@ fn compile_offline_while_transitive_dep_not_cached() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.0.1"
 
@@ -325,7 +325,7 @@ fn compile_offline_while_transitive_dep_not_cached() {
 [ERROR] failed to download `bar v0.1.0`
 
 Caused by:
-  can't make HTTP request in the offline mode
+  attempting to make an HTTP request, but --offline was specified
 ",
         )
         .run();
@@ -337,7 +337,7 @@ fn update_offline_not_cached() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.0.1"
             authors = []
@@ -393,7 +393,7 @@ fn cargo_compile_offline_with_cached_git_dep() {
             "Cargo.toml",
             &format!(
                 r#"
-                [project]
+                [package]
                 name = "cache_git_dep"
                 version = "0.5.0"
 
@@ -413,7 +413,7 @@ fn cargo_compile_offline_with_cached_git_dep() {
         "Cargo.toml",
         &format!(
             r#"
-            [project]
+            [package]
             name = "cache_git_dep"
             version = "0.5.0"
 
@@ -432,7 +432,7 @@ fn cargo_compile_offline_with_cached_git_dep() {
             "Cargo.toml",
             &format!(
                 r#"
-                [project]
+                [package]
                 name = "foo"
                 version = "0.5.0"
 
@@ -470,7 +470,7 @@ fn cargo_compile_offline_with_cached_git_dep() {
         "Cargo.toml",
         &format!(
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.5.0"
 
@@ -591,7 +591,7 @@ fn update_offline_cached() {
             "Cargo.toml",
             format!(
                 r#"
-                [project]
+                [package]
                 name = "foo"
                 version = "0.1.0"
 
@@ -609,7 +609,7 @@ fn update_offline_cached() {
         .file(
             "Cargo.toml",
             r#"
-            [project]
+            [package]
             name = "foo"
             version = "0.1.0"
 
@@ -697,6 +697,19 @@ fn offline_and_frozen_and_no_lock() {
 error: the lock file [ROOT]/foo/Cargo.lock needs to be updated but --frozen was passed to prevent this
 If you want to try to generate the lock file without accessing the network, \
 remove the --frozen flag and use --offline instead.
+")
+        .run();
+}
+
+#[cargo_test]
+fn offline_and_locked_and_no_frozen() {
+    let p = project().file("src/lib.rs", "").build();
+    p.cargo("build --locked --offline")
+        .with_status(101)
+        .with_stderr("\
+error: the lock file [ROOT]/foo/Cargo.lock needs to be updated but --locked was passed to prevent this
+If you want to try to generate the lock file without accessing the network, \
+remove the --locked flag and use --offline instead.
 ")
         .run();
 }

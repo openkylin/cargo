@@ -1,5 +1,6 @@
 # cargo-fix(1)
 {{*set actionverb="Fix"}}
+{{*set multitarget=true}}
 
 ## NAME
 
@@ -124,6 +125,8 @@ When no target selection options are given, `cargo fix` will fix all targets
 
 {{> options-ignore-rust-version }}
 
+{{> options-timings }}
+
 {{/options}}
 
 ### Output Options
@@ -154,6 +157,7 @@ When no target selection options are given, `cargo fix` will fix all targets
 
 {{#options}}
 {{> options-jobs }}
+{{> options-keep-going }}
 {{/options}}
 
 {{> section-environment }}

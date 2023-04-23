@@ -1,4 +1,0 @@
-disable-vendored.patch
-no-special-snowflake-env.patch
-remove-zlib-ng-compat.patch
-combine-dup-deps.patch

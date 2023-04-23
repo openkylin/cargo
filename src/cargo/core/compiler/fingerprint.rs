@@ -313,7 +313,6 @@
 //! <https://github.com/rust-lang/cargo/issues?q=is%3Aissue+is%3Aopen+label%3AA-rebuild-detection>
 
 use std::collections::hash_map::{Entry, HashMap};
-use std::convert::TryInto;
 use std::env;
 use std::hash::{self, Hash, Hasher};
 use std::io;
@@ -560,10 +559,12 @@ pub struct Fingerprint {
 }
 
 /// Indication of the status on the filesystem for a particular unit.
+#[derive(Default)]
 enum FsStatus {
     /// This unit is to be considered stale, even if hash information all
     /// matches. The filesystem inputs have changed (or are missing) and the
     /// unit needs to subsequently be recompiled.
+    #[default]
     Stale,
 
     /// This unit is up-to-date. All outputs and their corresponding mtime are
@@ -577,12 +578,6 @@ impl FsStatus {
             FsStatus::UpToDate { .. } => true,
             FsStatus::Stale => false,
         }
-    }
-}
-
-impl Default for FsStatus {
-    fn default() -> FsStatus {
-        FsStatus::Stale
     }
 }
 
@@ -1199,7 +1194,7 @@ impl StaleItem {
             } => {
                 info!("stale: changed {:?}", stale);
                 info!("          (vs) {:?}", reference);
-                info!("               {:?} != {:?}", reference_mtime, stale_mtime);
+                info!("               {:?} < {:?}", reference_mtime, stale_mtime);
             }
             StaleItem::ChangedEnv {
                 var,
@@ -1259,24 +1254,28 @@ fn calculate(cx: &mut Context<'_, '_>, unit: &Unit) -> CargoResult<Arc<Fingerpri
 /// Calculate a fingerprint for a "normal" unit, or anything that's not a build
 /// script. This is an internal helper of `calculate`, don't call directly.
 fn calculate_normal(cx: &mut Context<'_, '_>, unit: &Unit) -> CargoResult<Fingerprint> {
-    // Recursively calculate the fingerprint for all of our dependencies.
-    //
-    // Skip fingerprints of binaries because they don't actually induce a
-    // recompile, they're just dependencies in the sense that they need to be
-    // built.
-    //
-    // Create Vec since mutable cx is needed in closure.
-    let deps = Vec::from(cx.unit_deps(unit));
-    let mut deps = deps
-        .into_iter()
-        .filter(|dep| !dep.unit.target.is_bin())
-        .map(|dep| DepFingerprint::new(cx, unit, &dep))
-        .collect::<CargoResult<Vec<_>>>()?;
-    deps.sort_by(|a, b| a.pkg_id.cmp(&b.pkg_id));
+    let deps = {
+        // Recursively calculate the fingerprint for all of our dependencies.
+        //
+        // Skip fingerprints of binaries because they don't actually induce a
+        // recompile, they're just dependencies in the sense that they need to be
+        // built. The only exception here are artifact dependencies,
+        // which is an actual dependency that needs a recompile.
+        //
+        // Create Vec since mutable cx is needed in closure.
+        let deps = Vec::from(cx.unit_deps(unit));
+        let mut deps = deps
+            .into_iter()
+            .filter(|dep| !dep.unit.target.is_bin() || dep.unit.artifact.is_true())
+            .map(|dep| DepFingerprint::new(cx, unit, &dep))
+            .collect::<CargoResult<Vec<_>>>()?;
+        deps.sort_by(|a, b| a.pkg_id.cmp(&b.pkg_id));
+        deps
+    };
 
     // Afterwards calculate our own fingerprint information.
     let target_root = target_root(cx);
-    let local = if unit.mode.is_doc() {
+    let local = if unit.mode.is_doc() || unit.mode.is_doc_scrape() {
         // rustdoc does not have dep-info files.
         let fingerprint = pkg_fingerprint(cx.bcx, &unit.pkg).with_context(|| {
             format!(
@@ -1303,7 +1302,7 @@ fn calculate_normal(cx: &mut Context<'_, '_>, unit: &Unit) -> CargoResult<Finger
     // Fill out a bunch more information that we'll be tracking typically
     // hashed to take up less space on disk as we just need to know when things
     // change.
-    let extra_flags = if unit.mode.is_doc() {
+    let extra_flags = if unit.mode.is_doc() || unit.mode.is_doc_scrape() {
         cx.bcx.rustdocflags_args(unit)
     } else {
         cx.bcx.rustflags_args(unit)
@@ -1498,7 +1497,7 @@ fn build_script_local_fingerprints(
                     // figure out a better scheme where a package fingerprint
                     // may be a string (like for a registry) or a list of files
                     // (like for a path dependency). Those list of files would
-                    // be stored here rather than the the mtime of them.
+                    // be stored here rather than the mtime of them.
                     Some(f) => {
                         let s = f()?;
                         debug!(
@@ -1568,13 +1567,14 @@ fn local_fingerprints_deps(
         local.push(LocalFingerprint::RerunIfChanged { output, paths });
     }
 
-    for var in deps.rerun_if_env_changed.iter() {
-        let val = env::var(var).ok();
-        local.push(LocalFingerprint::RerunIfEnvChanged {
-            var: var.clone(),
-            val,
-        });
-    }
+    local.extend(
+        deps.rerun_if_env_changed
+            .iter()
+            .map(|var| LocalFingerprint::RerunIfEnvChanged {
+                var: var.clone(),
+                val: env::var(var).ok(),
+            }),
+    );
 
     local
 }
@@ -1697,14 +1697,13 @@ pub fn parse_dep_info(
     };
     let mut ret = RustcDepInfo::default();
     ret.env = info.env;
-    for (ty, path) in info.files {
-        let path = match ty {
+    ret.files.extend(info.files.into_iter().map(|(ty, path)| {
+        match ty {
             DepInfoPathType::PackageRootRelative => pkg_root.join(path),
             // N.B. path might be absolute here in which case the join will have no effect
             DepInfoPathType::TargetRootRelative => target_root.join(path),
-        };
-        ret.files.push(path);
-    }
+        }
+    }));
     Ok(Some(ret))
 }
 
@@ -1831,7 +1830,7 @@ pub fn translate_dep_info(
 
     // This is a bit of a tricky statement, but here we're *removing* the
     // dependency on environment variables that were defined specifically for
-    // the command itself. Environment variables returend by `get_envs` includes
+    // the command itself. Environment variables returned by `get_envs` includes
     // environment variables like:
     //
     // * `OUT_DIR` if applicable

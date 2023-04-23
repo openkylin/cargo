@@ -18,7 +18,7 @@ See also [rust-semverver], which is an experimental tool that attempts to
 programmatically check compatibility rules.
 
 [Change categories]: #change-categories
-[rust-semverver]: https://github.com/rust-dev-tools/rust-semverver
+[rust-semverver]: https://github.com/rust-lang/rust-semverver
 [SemVer compatibility]: resolver.md#semver-compatibility
 
 ## Change categories
@@ -391,7 +391,7 @@ pub enum E {
 fn main() {
     use updated_crate::E;
     let x = E::Variant1;
-    match x { // Error: `Variant2` not covered
+    match x { // Error: `E::Variant2` not covered
         E::Variant1 => {}
     }
 }
@@ -955,7 +955,7 @@ explicit type arguments.
 <a id="fn-generalize-compatible"></a>
 ### Minor: generalizing a function to use generics (supporting original type)
 
-The type of an parameter to a function, or its return value, can be
+The type of a parameter to a function, or its return value, can be
 *generalized* to use generics, including by introducing a new type parameter,
 as long as it can be instantiated to the original type. For example, the
 following changes are allowed:
